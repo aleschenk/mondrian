@@ -1,0 +1,69 @@
+@import "tailwindcss";
+
+/* BlockNote's own stylesheets are imported from main.tsx (JS), not here: CSS
+   `@import` of those files gets reordered after Tailwind's font-face rules and
+   dropped by PostCSS ("@import must precede all other statements"). */
+
+/* Class-based dark mode: toggling `.dark` on <html> switches the theme. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: #ffffff;
+  --foreground: #1f2328;
+  --sidebar: #f7f7f5;
+  --sidebar-foreground: #5f5e5b;
+  --muted: #f1f1ef;
+  --muted-foreground: #787774;
+  --border: #ececeb;
+  --accent: #ededec;
+  --accent-foreground: #1f2328;
+  --ring: #b4b4b4;
+  --danger: #e03e3e;
+}
+
+.dark {
+  --background: #1f1f1f;
+  --foreground: #e6e6e4;
+  --sidebar: #191919;
+  --sidebar-foreground: #9b9a97;
+  --muted: #2a2a2a;
+  --muted-foreground: #9b9a97;
+  --border: #2f2f2f;
+  --accent: #2c2c2c;
+  --accent-foreground: #e6e6e4;
+  --ring: #5a5a5a;
+  --danger: #ff6369;
+}
+
+/* Expose the design tokens as Tailwind color utilities (bg-sidebar, text-muted-foreground, ...). */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-ring: var(--ring);
+  --color-danger: var(--danger);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
