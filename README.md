@@ -14,7 +14,7 @@ Un clon de Notion. **v1 es frontend-only y local-first**: las páginas y su cont
 
 ## Cómo correrlo
 
-Requiere Node 22+ y **pnpm**.
+Requiere Node 22.22+, 24.15+ o 26+ (ver `.nvmrc`) y **pnpm** (versión fijada en `packageManager`).
 
 ```bash
 pnpm install
