@@ -3,15 +3,15 @@ import { useDocProvider } from "@/app/persistence/PersistenceContext";
 import type { PageId } from "@/domain/page/PageId";
 import type { PageMeta } from "@/domain/page/PageMeta";
 
-const NONE: ReadonlyMap<PageId, string> = new Map();
-
-/** The text of every page, read when `enabled`. Empty until it has loaded. */
+/** The text of every page, read each time it's `enabled`; `null` while loading. */
 export const usePageContents = (
   pages: ReadonlyArray<PageMeta>,
   enabled: boolean,
-): ReadonlyMap<PageId, string> => {
+): ReadonlyMap<PageId, string> | null => {
   const docs = useDocProvider();
-  const [contents, setContents] = useState(NONE);
+  const [contents, setContents] = useState<ReadonlyMap<PageId, string> | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!enabled) return;
@@ -26,6 +26,7 @@ export const usePageContents = (
     });
     return () => {
       active = false;
+      setContents(null);
     };
   }, [docs, pages, enabled]);
 

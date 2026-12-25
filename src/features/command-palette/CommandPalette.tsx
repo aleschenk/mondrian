@@ -12,6 +12,7 @@ import { usePages } from "@/features/pages-tree/usePages";
 import { useUiStore } from "@/store/uiStore";
 
 const MAX_RESULTS = 50;
+const NO_CONTENTS: ReadonlyMap<PageId, string> = new Map();
 
 /** Quick switcher / creator opened with Cmd/Ctrl+K. */
 export const CommandPalette = () => {
@@ -23,9 +24,13 @@ export const CommandPalette = () => {
   const [query, setQuery] = useState("");
   const contents = usePageContents(pages, open);
   const results = useMemo(
-    () => searchPages(pages, contents, query).slice(0, MAX_RESULTS),
+    () => searchPages(pages, contents ?? NO_CONTENTS, query).slice(0, MAX_RESULTS),
     [pages, contents, query],
   );
+
+  // Without results yet, offer nothing: a "create" action would be preselected
+  // and Enter would add an unwanted page just before the match shows up.
+  const searching = contents === null && results.length === 0;
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -70,7 +75,7 @@ export const CommandPalette = () => {
             <Command.List className="max-h-80 overflow-y-auto p-2">
               {results.length === 0 && (
                 <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-                  Sin resultados.
+                  {searching ? "Buscando…" : "Sin resultados."}
                 </p>
               )}
               <Command.Group
@@ -97,28 +102,32 @@ export const CommandPalette = () => {
                   </Command.Item>
                 ))}
               </Command.Group>
-              <Command.Item
-                value="crear nueva página new page"
-                onSelect={() => {
-                  onOpenChange(false);
-                  createPage(null);
-                }}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-muted-foreground aria-selected:bg-accent"
-              >
-                <Plus className="h-4 w-4" />
-                Crear nueva página
-              </Command.Item>
-              <Command.Item
-                value="crear base de datos new database tabla"
-                onSelect={() => {
-                  onOpenChange(false);
-                  createPage(null, "database");
-                }}
-                className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-muted-foreground aria-selected:bg-accent"
-              >
-                <Database className="h-4 w-4" />
-                Crear base de datos
-              </Command.Item>
+              {!searching && (
+                <>
+                  <Command.Item
+                    value="crear nueva página new page"
+                    onSelect={() => {
+                      onOpenChange(false);
+                      createPage(null);
+                    }}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-muted-foreground aria-selected:bg-accent"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Crear nueva página
+                  </Command.Item>
+                  <Command.Item
+                    value="crear base de datos new database tabla"
+                    onSelect={() => {
+                      onOpenChange(false);
+                      createPage(null, "database");
+                    }}
+                    className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm text-muted-foreground aria-selected:bg-accent"
+                  >
+                    <Database className="h-4 w-4" />
+                    Crear base de datos
+                  </Command.Item>
+                </>
+              )}
             </Command.List>
           </Command>
         </Dialog.Content>
