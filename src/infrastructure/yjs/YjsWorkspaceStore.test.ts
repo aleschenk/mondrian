@@ -4,7 +4,11 @@ import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { IconEmoji } from "@/domain/page/IconEmoji";
 import { PageTitle } from "@/domain/page/PageTitle";
-import { orderToInsertAt, orderedSiblings } from "@/domain/page/PageTree";
+import {
+  buildForest,
+  orderToInsertAt,
+  orderedSiblings,
+} from "@/domain/page/PageTree";
 import type { WorkspaceStore } from "@/domain/ports/WorkspaceStore";
 import { countStoredUpdates, resetIndexedDb } from "./testing";
 import { createYjsWorkspaceStore } from "./YjsWorkspaceStore";
@@ -126,6 +130,23 @@ describe("YjsWorkspaceStore persistence", () => {
     expect(new Set(reloaded.list().map((p) => p.id))).toEqual(
       new Set([a.id, b.id]),
     );
+  });
+
+  it("can show and delete pages nested into each other from two tabs", async () => {
+    const tabA = await openStore();
+    const a = tabA.create({ parentId: null });
+    const b = tabA.create({ parentId: null });
+    const tabB = await openStore();
+    tabA.move({ id: a.id, parentId: b.id, order: a.order });
+    tabB.move({ id: b.id, parentId: a.id, order: b.order });
+    tabA.destroy();
+
+    const reloaded = await reload(tabB);
+
+    const [root] = buildForest(reloaded.list());
+    expect(root.children).toHaveLength(1);
+    reloaded.remove(root.children[0].meta.id);
+    expect(reloaded.list().map((p) => p.id)).toEqual([root.meta.id]);
   });
 
   it("loses nothing when y-indexeddb compacts its update log", async () => {

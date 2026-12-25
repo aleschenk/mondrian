@@ -73,6 +73,20 @@ describe("getDropTarget", () => {
     expect(target?.depth).toBe(1);
   });
 
+  it("drops next to siblings that share the same order", () => {
+    const tied = flattenForest(
+      buildForest([
+        page("a", null, "a0"),
+        page("b", null, "a0"),
+        page("c", null, "a1"),
+      ]),
+      new Set(),
+    );
+    const target = getDropTarget(tied, id("c"), id("b"), 0, INDENT);
+    expect(target?.parentId).toBeNull();
+    expect(target!.order > FractionalOrder.fromString("a0")).toBe(true);
+  });
+
   it("returns null when the over id is unknown", () => {
     expect(getDropTarget(flat, id("c"), id("ghost"), 0, INDENT)).toBeNull();
   });

@@ -1,6 +1,6 @@
-import { FractionalOrder } from "@/domain/page/FractionalOrder";
+import type { FractionalOrder } from "@/domain/page/FractionalOrder";
 import type { PageId } from "@/domain/page/PageId";
-import type { PageNode } from "@/domain/page/PageTree";
+import { orderAfter, type PageNode } from "@/domain/page/PageTree";
 
 /** A single row of the sidebar tree, flattened for drag & drop. */
 export type FlatPage = Readonly<{
@@ -107,13 +107,11 @@ export const getDropTarget = (
   const before = [...ordered.slice(0, overIndex)]
     .reverse()
     .find((item) => item.id !== activeId && item.parentId === parentId);
-  const after = ordered
+  const following = ordered
     .slice(overIndex + 1)
-    .find((item) => item.id !== activeId && item.parentId === parentId);
-  const order = FractionalOrder.between(
-    before?.order ?? null,
-    after?.order ?? null,
-  );
+    .filter((item) => item.id !== activeId && item.parentId === parentId)
+    .map((item) => item.order);
+  const order = orderAfter(before?.order ?? null, following);
 
   return { parentId, depth, order };
 };

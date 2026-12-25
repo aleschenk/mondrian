@@ -8,6 +8,7 @@ import {
   collectSubtreeIds,
   orderToAppend,
   orderToInsertAt,
+  orderedSiblings,
 } from "@/domain/page/PageTree";
 
 const id = (raw: string): PageId => {
@@ -61,6 +62,37 @@ describe("buildForest", () => {
   });
 });
 
+describe("pages that are each other's ancestors", () => {
+  const pages = [
+    page("b", "a", "a0"),
+    page("a", "b", "a0"),
+    page("child", "b", "a0"),
+    page("other", null, "a1"),
+  ];
+
+  it("keeps every page visible, regardless of input order", () => {
+    for (const input of [pages, [...pages].reverse()]) {
+      const forest = buildForest(input);
+      expect(forest.map((node) => node.meta.id)).toEqual([id("a"), id("other")]);
+      expect(forest[0].children[0].meta.id).toBe(id("b"));
+      expect(forest[0].children[0].children[0].meta.id).toBe(id("child"));
+    }
+  });
+
+  it("surfaces a page that is its own parent", () => {
+    expect(buildForest([page("a", "a", "a0")])).toHaveLength(1);
+  });
+
+  it("deletes only what is shown under the page", () => {
+    expect(collectSubtreeIds(pages, id("b"))).toEqual([id("b"), id("child")]);
+    expect(collectSubtreeIds(pages, id("a"))).toEqual([
+      id("a"),
+      id("b"),
+      id("child"),
+    ]);
+  });
+});
+
 describe("collectSubtreeIds", () => {
   it("returns the page and all of its descendants", () => {
     const pages = [
@@ -94,5 +126,16 @@ describe("ordering helpers", () => {
     const siblings = [page("a", null, "a0"), page("b", null, "a1")];
     const before = orderToInsertAt(siblings, 0);
     expect(before < siblings[0].order).toBe(true);
+  });
+
+  it("orders tied siblings by id and inserts after all of them", () => {
+    const siblings = orderedSiblings(
+      [page("c", null, "a1"), page("b", null, "a0"), page("a", null, "a0")],
+      null,
+    );
+    expect(siblings.map((p) => p.id)).toEqual([id("a"), id("b"), id("c")]);
+    const order = orderToInsertAt(siblings, 1);
+    expect(order > siblings[1].order).toBe(true);
+    expect(order < siblings[2].order).toBe(true);
   });
 });
