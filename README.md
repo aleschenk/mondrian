@@ -20,10 +20,26 @@ Requiere Node 22.22+, 24.15+ o 26+ (ver `.nvmrc`) y **pnpm** (versión fijada en
 pnpm install
 pnpm dev        # servidor de desarrollo (Vite)
 pnpm build      # type-check + build de producción
-pnpm test       # tests de dominio (Vitest)
+pnpm test       # tests de dominio, persistencia y UI (Vitest)
 pnpm lint       # ESLint
 pnpm typecheck  # tsc -b
 ```
+
+## Docker
+
+Compila la app y la sirve con nginx en el puerto 8095 (se cambia con `MONDRIAN_PORT`):
+
+```bash
+docker compose up -d --build
+```
+
+En la Raspberry Pi vive en `~/proyectos/mondrian`. Para actualizarla con lo último de `main`:
+
+```bash
+ssh pi 'cd ~/proyectos/mondrian && git pull --ff-only && docker compose up -d --build'
+```
+
+> El contenedor solo sirve la app: **las páginas se guardan en cada navegador**, no en el servidor. No se comparten entre dispositivos, y cada dirección (`localhost:5173`, la IP de la Pi, un dominio) tiene sus propios datos.
 
 ## Qué incluye (MVP)
 
@@ -35,6 +51,7 @@ pnpm typecheck  # tsc -b
 - Persistencia local: el árbol y el contenido sobreviven al reload (IndexedDB).
 - Command palette (**Cmd/Ctrl + K**) para buscar en títulos y contenido (sin distinguir acentos), y crear páginas.
 - Tema claro/oscuro.
+- Carga diferida: el editor, las bases de datos y el selector de emojis se descargan al usarlos.
 
 ## Arquitectura
 
@@ -51,7 +68,9 @@ src/
 
 - El **dominio** no conoce React, Yjs ni IndexedDB. Las primitivas se modelan como Value Objects (`PageId`, `PageTitle`, `FractionalOrder`) con branded types.
 - La **persistencia** vive detrás de los puertos `WorkspaceStore` y `DocProvider`. La implementación local (`createLocalPersistence`) se cambia por una remota (Go + y-websocket) en un solo lugar: [`src/infrastructure/composition.ts`](src/infrastructure/composition.ts).
-- El **orden de páginas** usa fractional indexing, para reordenar sin conflictos bajo colaboración.
+- La **búsqueda** lee el texto de cada página directo de IndexedDB, sin abrirla ni escribir en ella (`DocProvider.readText`).
+- La **vista** de cada base de datos (tabla, tablero o calendario) se guarda en su documento.
+- El **orden de páginas** usa fractional indexing, para reordenar sin conflictos bajo colaboración. Si al combinar cambios quedan ciclos o páginas huérfanas, se muestran en la raíz: ninguna página se pierde de vista.
 
 ## Preparado para el futuro (no implementado aún)
 

@@ -1,0 +1,8 @@
+services:
+  mondrian:
+    build: .
+    image: mondrian
+    container_name: mondrian
+    restart: unless-stopped
+    ports:
+      - "${MONDRIAN_PORT:-8095}:80"
