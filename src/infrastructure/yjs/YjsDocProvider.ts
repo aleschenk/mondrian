@@ -1,6 +1,8 @@
 import * as Y from "yjs";
 import { IndexeddbPersistence, clearDocument } from "y-indexeddb";
 import { Awareness } from "y-protocols/awareness";
+import { docText } from "@/infrastructure/yjs/docText";
+import { readStoredDoc } from "@/infrastructure/yjs/readStoredDoc";
 import type { PageId } from "@/domain/page/PageId";
 import type { DocProvider, DocSession } from "@/domain/ports/DocProvider";
 
@@ -34,6 +36,12 @@ export const createYjsDocProvider = (): DocProvider => ({
         ydoc.destroy();
       },
     };
+  },
+  readText: async (pageId: PageId): Promise<string> => {
+    const ydoc = await readStoredDoc(dbName(pageId));
+    const text = docText(ydoc, ydoc.getXmlFragment(FRAGMENT_NAME));
+    ydoc.destroy();
+    return text;
   },
   delete: async (pageId: PageId): Promise<void> => {
     await clearDocument(dbName(pageId));

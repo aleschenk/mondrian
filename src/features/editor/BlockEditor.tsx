@@ -1,6 +1,9 @@
 import { withCollaboration } from "@blocknote/core/yjs";
 import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
+// Loaded with the editor, so after Tailwind: its unlayered rules win over preflight.
+import "@blocknote/core/fonts/inter.css";
+import "@blocknote/mantine/style.css";
 import type { Theme } from "@/store/uiStore";
 import type { DocSession } from "@/domain/ports/DocProvider";
 

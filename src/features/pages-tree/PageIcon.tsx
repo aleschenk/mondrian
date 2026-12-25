@@ -1,10 +1,10 @@
-import { useState } from "react";
-import EmojiPicker, { Theme, type EmojiClickData } from "emoji-picker-react";
+import { lazy, Suspense, useState } from "react";
 import { FileText } from "lucide-react";
 import { IconEmoji } from "@/domain/page/IconEmoji";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { useUiStore } from "@/store/uiStore";
+
+const EmojiPanel = lazy(() => import("@/features/pages-tree/EmojiPanel"));
 
 type GlyphSize = "sm" | "lg";
 
@@ -40,10 +40,9 @@ export const IconPicker = ({
   onChange: (icon: IconEmoji | null) => void;
 }) => {
   const [open, setOpen] = useState(false);
-  const theme = useUiStore((state) => state.theme);
 
-  const pick = (data: EmojiClickData): void => {
-    const result = IconEmoji.fromString(data.emoji);
+  const pick = (emoji: string): void => {
+    const result = IconEmoji.fromString(emoji);
     onChange(result.ok ? result.value : null);
     setOpen(false);
   };
@@ -57,12 +56,9 @@ export const IconPicker = ({
         <PageGlyph icon={icon} size={size} />
       </PopoverTrigger>
       <PopoverContent className="w-auto border-0 bg-transparent p-0 shadow-none">
-        <EmojiPicker
-          theme={theme === "dark" ? Theme.DARK : Theme.LIGHT}
-          onEmojiClick={pick}
-          lazyLoadEmojis
-          previewConfig={{ showPreview: false }}
-        />
+        <Suspense fallback={null}>
+          <EmojiPanel onPick={pick} />
+        </Suspense>
         {icon !== null && (
           <button
             type="button"

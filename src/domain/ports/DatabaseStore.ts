@@ -4,6 +4,7 @@ import type { PropertyName } from "@/domain/database/PropertyName";
 import type { PropertyType } from "@/domain/database/PropertyType";
 import type { PropertyValue } from "@/domain/database/PropertyValue";
 import type { SelectColor } from "@/domain/database/SelectOption";
+import type { ViewSettings } from "@/domain/database/views";
 import type {
   PropertyId,
   RowId,
@@ -13,6 +14,7 @@ import type {
 export type DatabaseSnapshot = Readonly<{
   schema: ReadonlyArray<PropertyDef>;
   rows: ReadonlyArray<DatabaseRow>;
+  view: ViewSettings;
 }>;
 
 /**
@@ -33,10 +35,14 @@ export interface DatabaseStore {
     color: SelectColor,
   ): SelectOptionId | null;
 
-  addRow(): RowId;
+  /** Append a row, optionally with some values already set. */
+  addRow(values?: ReadonlyMap<PropertyId, PropertyValue>): RowId;
   deleteRow(id: RowId): void;
   setTitle(rowId: RowId, title: string): void;
   setValue(rowId: RowId, propertyId: PropertyId, value: PropertyValue): void;
+
+  /** Change how the database is displayed; omitted settings are kept. */
+  setView(settings: Partial<ViewSettings>): void;
 
   destroy(): void;
 }

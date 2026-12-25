@@ -31,9 +31,9 @@ pnpm typecheck  # tsc -b
 - Páginas anidadas en el sidebar: crear, navegar, **renombrar**, **eliminar** (en cascada, con confirmación).
 - **Drag & drop** para reordenar y reparentar páginas (con indentación según la profundidad).
 - **Iconos/emoji** por página (emoji picker), reflejados en el sidebar y el título.
-- **Bases de datos** full-page con vista **Tabla**: columnas Texto / Número / Selección / Fecha / Casilla, filas editables, alta/baja de filas y columnas, opciones de selección con color.
+- **Bases de datos** full-page con vistas **Tabla**, **Tablero** (kanban) y **Calendario**, con drag & drop de tarjetas: columnas Texto / Número / Selección / Fecha / Casilla, filas editables, alta/baja de filas y columnas, opciones de selección con color.
 - Persistencia local: el árbol y el contenido sobreviven al reload (IndexedDB).
-- Command palette (**Cmd/Ctrl + K**) para buscar/crear páginas.
+- Command palette (**Cmd/Ctrl + K**) para buscar en títulos y contenido (sin distinguir acentos), y crear páginas.
 - Tema claro/oscuro.
 
 ## Arquitectura
@@ -57,5 +57,4 @@ src/
 
 - **Tiempo real:** cada página ya es un `Y.Doc` con una `Awareness` local. Agregar un `WebsocketProvider` en [`YjsDocProvider`](src/infrastructure/yjs/YjsDocProvider.ts) habilita cursores en vivo — el editor no cambia.
 - **Backend Go:** implementar los puertos contra el API (REST/WS). La UI no se toca.
-- **Pendientes de UI:** vistas **Kanban** y **Calendario** de las bases de datos (el modelo ya soporta Selección y Fecha), compartir/permisos, búsqueda full-text del contenido.
-- **Optimización:** code-splitting del editor (lazy route) para reducir el bundle inicial.
+- **Pendientes de UI:** compartir/permisos, reordenar tarjetas dentro de una columna del tablero, filtros y orden en las bases de datos.

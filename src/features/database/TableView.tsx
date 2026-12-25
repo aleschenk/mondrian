@@ -1,19 +1,10 @@
 import { useState } from "react";
-import {
-  Calendar,
-  Hash,
-  List,
-  Plus,
-  SquareCheck,
-  Trash2,
-  Type,
-} from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import type { PropertyDef } from "@/domain/database/PropertyDef";
 import { PropertyName } from "@/domain/database/PropertyName";
 import {
   PROPERTY_TYPES,
   propertyTypeLabel,
-  type PropertyType,
 } from "@/domain/database/PropertyType";
 import type { DatabaseStore } from "@/domain/ports/DatabaseStore";
 import {
@@ -23,23 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { PropertyCell } from "@/features/database/PropertyCell";
+import { PropertyTypeIcon } from "@/features/database/PropertyTypeIcon";
 import { useDatabaseSnapshot } from "@/features/database/useDatabase";
-
-const TypeIcon = ({ type }: { type: PropertyType }) => {
-  const className = "h-3.5 w-3.5 text-muted-foreground";
-  switch (type) {
-    case "text":
-      return <Type className={className} />;
-    case "number":
-      return <Hash className={className} />;
-    case "select":
-      return <List className={className} />;
-    case "date":
-      return <Calendar className={className} />;
-    case "checkbox":
-      return <SquareCheck className={className} />;
-  }
-};
 
 const ColumnHeader = ({
   property,
@@ -72,7 +48,7 @@ const ColumnHeader = ({
       ) : (
         <DropdownMenu>
           <DropdownMenuTrigger className="flex w-full items-center gap-1.5 px-2 py-1.5 text-sm text-muted-foreground hover:bg-accent">
-            <TypeIcon type={property.type} />
+            <PropertyTypeIcon type={property.type} />
             <span className="truncate">{PropertyName.display(property.name)}</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -108,7 +84,7 @@ const AddColumn = ({ store }: { store: DatabaseStore }) => (
     <DropdownMenuContent align="start">
       {PROPERTY_TYPES.map((type) => (
         <DropdownMenuItem key={type} onSelect={() => store.addProperty(type)}>
-          <TypeIcon type={type} />
+          <PropertyTypeIcon type={type} />
           {propertyTypeLabel(type)}
         </DropdownMenuItem>
       ))}

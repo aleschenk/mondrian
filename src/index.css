@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* BlockNote's own stylesheets are imported from main.tsx (JS), not here: CSS
+/* BlockNote's own stylesheets are imported from BlockEditor.tsx (JS), not here: CSS
    `@import` of those files gets reordered after Tailwind's font-face rules and
    dropped by PostCSS ("@import must precede all other statements"). */
 

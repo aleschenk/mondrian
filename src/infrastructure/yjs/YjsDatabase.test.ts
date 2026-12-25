@@ -57,7 +57,7 @@ describe("YjsDatabase persistence", () => {
     close();
 
     const reopened = await openDatabase(pageId);
-    expect(reopened.store.getSnapshot()).toEqual({ schema: [], rows: [] });
+    expect(reopened.store.getSnapshot()).toMatchObject({ schema: [], rows: [] });
   });
 
   it("restores titles and values of every property type", async () => {
@@ -87,6 +87,29 @@ describe("YjsDatabase persistence", () => {
     });
     expect(after.schema.find((p) => p.id === select)).toMatchObject({
       options: [{ id: optionId, name: "Alta", color: "red" }],
+    });
+  });
+});
+
+describe("YjsDatabase views", () => {
+  it("shows a table by default and remembers the chosen view", async () => {
+    const pageId = PageId.generate();
+    const { store, close } = await openDatabase(pageId);
+    expect(store.getSnapshot().view).toEqual({
+      type: "table",
+      boardBy: null,
+      calendarBy: null,
+    });
+    const [status] = store.getSnapshot().schema;
+    store.setView({ boardBy: status.id });
+    store.setView({ type: "board" });
+    close();
+
+    const reopened = await openDatabase(pageId);
+    expect(reopened.store.getSnapshot().view).toEqual({
+      type: "board",
+      boardBy: status.id,
+      calendarBy: null,
     });
   });
 });
@@ -124,6 +147,22 @@ describe("YjsDatabase operations", () => {
     expect(rows.find((row) => row.id === rowId)?.values).toEqual(
       new Map([[kept, { type: "text", text: "conservar" }]]),
     );
+  });
+
+  it("adds a row with its initial values in a single change", () => {
+    const store = createStore();
+    const due = store.addProperty("date");
+    const listener = vi.fn();
+    store.subscribe(listener);
+    const values = new Map<PropertyId, PropertyValue>([
+      [due, { type: "date", date: "2026-12-24" }],
+    ]);
+
+    const rowId = store.addRow(values);
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    const row = store.getSnapshot().rows.find((r) => r.id === rowId);
+    expect(row?.values).toEqual(values);
   });
 
   it("deletes only the given row", () => {

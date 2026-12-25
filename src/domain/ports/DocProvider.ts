@@ -29,6 +29,8 @@ export interface DocSession {
  */
 export interface DocProvider {
   open(pageId: PageId): DocSession;
+  /** The page's stored content as plain text, for searching. */
+  readText(pageId: PageId): Promise<string>;
   /** Permanently discard a page's persisted content document. */
   delete(pageId: PageId): Promise<void>;
 }

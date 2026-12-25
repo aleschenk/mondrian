@@ -1,15 +1,28 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useWorkspace } from "@/app/persistence/PersistenceContext";
 import type { PageId } from "@/domain/page/PageId";
 import { PageTitle } from "@/domain/page/PageTitle";
 import { findMeta } from "@/domain/page/PageTree";
-import { DatabaseView } from "@/features/database/DatabaseView";
-import { BlockEditor } from "@/features/editor/BlockEditor";
 import { useDocSession } from "@/features/editor/useDocSession";
 import { IconPicker } from "@/features/pages-tree/PageIcon";
 import { usePages, useWorkspaceReady } from "@/features/pages-tree/usePages";
+import { cn } from "@/lib/utils";
 import { useUiStore } from "@/store/uiStore";
+
+// The editor is by far the heaviest dependency: load it only when needed.
+const BlockEditor = lazy(async () => ({
+  default: (await import("@/features/editor/BlockEditor")).BlockEditor,
+}));
+const DatabaseView = lazy(async () => ({
+  default: (await import("@/features/database/DatabaseView")).DatabaseView,
+}));
+
+const Loading = () => (
+  <p className="px-[54px] pt-4 text-sm text-muted-foreground">
+    Cargando contenido…
+  </p>
+);
 
 type Props = Readonly<{ pageId: PageId }>;
 
@@ -36,7 +49,12 @@ export const PageView = ({ pageId }: Props) => {
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl py-10">
+    <div
+      className={cn(
+        "mx-auto w-full py-10",
+        page.kind === "database" ? "max-w-6xl" : "max-w-3xl",
+      )}
+    >
       {/* Indent the header by 54px to match BlockNote's `.bn-editor`
           padding-inline, so the icon + title line up with the block content. */}
       <header className="px-[54px]">
@@ -57,17 +75,23 @@ export const PageView = ({ pageId }: Props) => {
         />
       </header>
       {docSession === null ? (
-        <p className="px-[54px] pt-4 text-sm text-muted-foreground">
-          Cargando contenido…
-        </p>
-      ) : page.kind === "database" ? (
-        <div className="pt-4">
-          <DatabaseView key={pageId} ydoc={docSession.session.ydoc} />
-        </div>
+        <Loading />
       ) : (
-        <div className="pt-2">
-          <BlockEditor key={pageId} session={docSession.session} theme={theme} />
-        </div>
+        <Suspense fallback={<Loading />}>
+          {page.kind === "database" ? (
+            <div className="pt-4">
+              <DatabaseView key={pageId} ydoc={docSession.session.ydoc} />
+            </div>
+          ) : (
+            <div className="pt-2">
+              <BlockEditor
+                key={pageId}
+                session={docSession.session}
+                theme={theme}
+              />
+            </div>
+          )}
+        </Suspense>
       )}
     </div>
   );

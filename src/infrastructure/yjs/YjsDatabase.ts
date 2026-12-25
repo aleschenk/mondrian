@@ -5,6 +5,11 @@ import { PropertyName } from "@/domain/database/PropertyName";
 import type { PropertyType } from "@/domain/database/PropertyType";
 import type { PropertyValue } from "@/domain/database/PropertyValue";
 import { asColor, type SelectOption } from "@/domain/database/SelectOption";
+import {
+  VIEW_TYPES,
+  type ViewSettings,
+  type ViewType,
+} from "@/domain/database/views";
 import { PropertyId, RowId, SelectOptionId } from "@/domain/database/ids";
 import type {
   DatabaseSnapshot,
@@ -64,18 +69,43 @@ const readRow = (rowMap: Y.Map<unknown>): DatabaseRow => {
   };
 };
 
+const readView = (meta: Y.Map<unknown>): ViewSettings => {
+  const type = VIEW_TYPES.find((t: ViewType) => t === meta.get("view:type"));
+  const property = (key: string): PropertyId | null => {
+    const id = meta.get(key);
+    return typeof id === "string" ? PropertyId.of(id) : null;
+  };
+  return {
+    type: type ?? "table",
+    boardBy: property("view:boardBy"),
+    calendarBy: property("view:calendarBy"),
+  };
+};
+
+/** Read the database stored in a page's document, without modifying it. */
+export const readDatabase = (ydoc: Y.Doc): DatabaseSnapshot => ({
+  schema: ydoc
+    .getArray<PropertyDefDTO>("db:schema")
+    .toArray()
+    .map(toPropertyDef),
+  rows: ydoc.getArray<Y.Map<unknown>>("db:rows").map(readRow),
+  view: readView(ydoc.getMap("db:meta")),
+});
+
 /** A DatabaseStore backed by the page's Yjs document (one database per page). */
 export const createYjsDatabase = (ydoc: Y.Doc): DatabaseStore => {
   const meta = ydoc.getMap("db:meta");
   const schemaArr = ydoc.getArray<PropertyDefDTO>("db:schema");
   const rowsArr = ydoc.getArray<Y.Map<unknown>>("db:rows");
   const listeners = new Set<() => void>();
-  let snapshot: DatabaseSnapshot = { schema: [], rows: [] };
 
-  const newRow = (): Y.Map<unknown> => {
+  const newRow = (
+    values: ReadonlyMap<PropertyId, PropertyValue> = new Map(),
+  ): Y.Map<unknown> => {
     const row = new Y.Map();
     row.set("id", RowId.generate());
     row.set("title", "");
+    values.forEach((value, id) => row.set(VALUE_PREFIX + id, value));
     return row;
   };
 
@@ -99,21 +129,15 @@ export const createYjsDatabase = (ydoc: Y.Doc): DatabaseStore => {
     });
   }
 
-  const recompute = (): void => {
-    snapshot = {
-      schema: schemaArr.toArray().map(toPropertyDef),
-      rows: rowsArr.map(readRow),
-    };
-  };
+  let snapshot = readDatabase(ydoc);
   const emit = (): void => {
     for (const listener of listeners) listener();
   };
   const onUpdate = (): void => {
-    recompute();
+    snapshot = readDatabase(ydoc);
     emit();
   };
 
-  recompute();
   ydoc.on("update", onUpdate);
 
   const findRow = (id: RowId): Y.Map<unknown> | undefined => {
@@ -176,8 +200,8 @@ export const createYjsDatabase = (ydoc: Y.Doc): DatabaseStore => {
       return optionId;
     },
 
-    addRow: () => {
-      const row = newRow();
+    addRow: (values) => {
+      const row = newRow(values);
       rowsArr.push([row]);
       return row.get("id") as RowId;
     },
@@ -193,6 +217,14 @@ export const createYjsDatabase = (ydoc: Y.Doc): DatabaseStore => {
     },
     setValue: (rowId, propertyId, value) => {
       findRow(rowId)?.set(VALUE_PREFIX + propertyId, value);
+    },
+
+    setView: (settings) => {
+      ydoc.transact(() => {
+        for (const [key, value] of Object.entries(settings)) {
+          meta.set(`view:${key}`, value);
+        }
+      });
     },
 
     destroy: () => {
