@@ -1,3 +1,4 @@
+import { withCollaboration } from "@blocknote/core/yjs";
 import { BlockNoteView } from "@blocknote/mantine";
 import { useCreateBlockNote } from "@blocknote/react";
 import type { Theme } from "@/store/uiStore";
@@ -26,14 +27,16 @@ type Props = Readonly<{ session: DocSession; theme: Theme }>;
  * supplying `session.provider` later turns this into live collaboration.
  */
 export const BlockEditor = ({ session, theme }: Props) => {
-  const editor = useCreateBlockNote({
-    collaboration: {
-      fragment: session.fragment,
-      user: LOCAL_USER,
-      provider: session.provider,
-    },
-    uploadFile: fileToDataUrl,
-  });
+  const editor = useCreateBlockNote(
+    withCollaboration({
+      collaboration: {
+        fragment: session.fragment,
+        user: LOCAL_USER,
+        provider: session.provider,
+      },
+      uploadFile: fileToDataUrl,
+    }),
+  );
 
   return <BlockNoteView editor={editor} theme={theme} />;
 };
