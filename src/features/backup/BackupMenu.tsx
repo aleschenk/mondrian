@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react";
-import { Download, Ellipsis, Upload } from "lucide-react";
+import { Download, Ellipsis, LogIn, LogOut, Upload } from "lucide-react";
+import { useAccount } from "@/app/AccountContext";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -8,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { BackupError } from "@/domain/backup/Backup";
+import { SignOutDialog } from "@/features/auth/SignOutDialog";
 import { useBackup, type ImportSummary } from "@/features/backup/useBackup";
 
 type Message = Readonly<{ title: string; text: string }>;
@@ -45,6 +47,8 @@ const download = (text: string): void => {
 
 export const BackupMenu = () => {
   const { exportAll, importAll } = useBackup();
+  const account = useAccount();
+  const [signingOut, setSigningOut] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<Message | null>(null);
 
@@ -81,7 +85,7 @@ export const BackupMenu = () => {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger
-          aria-label="Respaldo"
+          aria-label="Más opciones"
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-sidebar-foreground hover:bg-accent"
         >
           <Ellipsis className="h-4 w-4" />
@@ -95,6 +99,21 @@ export const BackupMenu = () => {
             <Upload className="h-4 w-4" />
             Importar respaldo…
           </DropdownMenuItem>
+          {account?.kind === "signed-in" && (
+            <DropdownMenuItem
+              title={account.email}
+              onSelect={() => setSigningOut(true)}
+            >
+              <LogOut className="h-4 w-4" />
+              Cerrar sesión…
+            </DropdownMenuItem>
+          )}
+          {account?.kind === "signed-out" && (
+            <DropdownMenuItem onSelect={account.signIn}>
+              <LogIn className="h-4 w-4" />
+              Iniciar sesión
+            </DropdownMenuItem>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
       <input
@@ -105,6 +124,13 @@ export const BackupMenu = () => {
         className="hidden"
         onChange={(event) => void onFile(event)}
       />
+      {account?.kind === "signed-in" && (
+        <SignOutDialog
+          open={signingOut}
+          onOpenChange={setSigningOut}
+          onSignOut={account.signOut}
+        />
+      )}
       <Dialog
         open={message !== null}
         onOpenChange={(open) => {

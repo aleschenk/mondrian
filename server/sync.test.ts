@@ -26,6 +26,7 @@ const startServer = async (): Promise<void> => {
     port,
     address: "127.0.0.1",
     origins: [ORIGIN],
+    auth: null,
   });
   port = server.address.port;
 };

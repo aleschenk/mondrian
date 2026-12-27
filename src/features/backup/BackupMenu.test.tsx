@@ -42,7 +42,7 @@ it("exports a file that brings the pages back in an empty browser", async () => 
   await waitFor(async () =>
     expect(await first.docs.readText(page.id)).toBe("\n"),
   );
-  await first.user.click(screen.getByRole("button", { name: "Respaldo" }));
+  await first.user.click(screen.getByRole("button", { name: "Más opciones" }));
   await first.user.click(await screen.findByText("Exportar todo"));
   await waitFor(() => expect(blobs).toHaveLength(1));
   const text = await blobs[0].text();

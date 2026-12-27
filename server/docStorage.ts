@@ -1,6 +1,7 @@
-import { mkdir, open, readFile, rename } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileForDoc } from "./docNames.ts";
+import { writeAtomic } from "./writeAtomic.ts";
 
 export interface DocStorage {
   /** The stored state, or `null` if the document doesn't exist yet. */
@@ -8,7 +9,7 @@ export interface DocStorage {
   store(name: string, state: Uint8Array): Promise<void>;
 }
 
-/** One file per document. A crash mid-write leaves the previous version. */
+/** One file per document. */
 export const createDocStorage = async (dir: string): Promise<DocStorage> => {
   await mkdir(dir, { recursive: true });
   const pathOf = (name: string): string => {
@@ -26,17 +27,6 @@ export const createDocStorage = async (dir: string): Promise<DocStorage> => {
         throw error;
       }
     },
-    store: async (name, state) => {
-      const path = pathOf(name);
-      const temporary = `${path}.tmp`;
-      const file = await open(temporary, "w");
-      try {
-        await file.writeFile(state);
-        await file.sync();
-      } finally {
-        await file.close();
-      }
-      await rename(temporary, path);
-    },
+    store: async (name, state) => writeAtomic(pathOf(name), state),
   };
 };

@@ -1,7 +1,9 @@
 import { Server } from "@hocuspocus/server";
 import * as Y from "yjs";
+import { createAuth, type AuthOptions } from "./auth.ts";
 import { fileForDoc } from "./docNames.ts";
 import { createDocStorage } from "./docStorage.ts";
+import { createSessions } from "./sessions.ts";
 
 type Options = Readonly<{
   dataDir: string;
@@ -10,36 +12,47 @@ type Options = Readonly<{
   address?: string;
   /** Pages allowed to connect, e.g. `https://mondrian.example.com`. */
   origins: ReadonlyArray<string>;
+  /** `null` lets anyone who reaches the server read and write everything. */
+  auth: AuthOptions | null;
   stopOnSignals?: boolean;
 }>;
 
 /**
- * Relays changes between devices and stores every document. There is no login:
- * whoever reaches it can read and write everything. Checking the origin is what
- * keeps other websites, opened in a browser at home, from connecting to it.
+ * Relays changes between devices and stores every document, for whoever signed
+ * in: all of them share the same pages. Checking the origin keeps other
+ * websites from connecting with the session of someone who visits them.
  */
 export const startSyncServer = async ({
   dataDir,
   port,
   address,
   origins,
+  auth: authOptions,
   stopOnSignals = false,
 }: Options): Promise<Server> => {
   const storage = await createDocStorage(dataDir);
+  const auth = createAuth(authOptions, await createSessions(dataDir), origins);
   const server = new Server({
     port,
     address,
     stopOnSignals,
     quiet: true,
+    onRequest: async ({ request, response }) => {
+      // An empty rejection tells Hocuspocus the request was already handled.
+      if (await auth.handle(request, response)) return Promise.reject();
+    },
     onUpgrade: ({ request, socket }) => {
       const { origin } = request.headers;
-      if (origin !== undefined && origins.includes(origin)) {
-        return Promise.resolve();
+      if (origin === undefined || !origins.includes(origin)) {
+        console.warn(`Conexión rechazada, origen no permitido: ${origin}`);
+        socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
+        return Promise.reject();
       }
-      console.warn(`Conexión rechazada, origen no permitido: ${origin}`);
-      socket.end("HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n");
-      // An empty rejection tells Hocuspocus the request was already handled.
-      return Promise.reject();
+      if (!auth.isSignedIn(request)) {
+        socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n");
+        return Promise.reject();
+      }
+      return Promise.resolve();
     },
     onConnect: ({ documentName }) =>
       fileForDoc(documentName) === null

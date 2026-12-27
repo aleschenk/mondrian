@@ -32,6 +32,7 @@ pnpm typecheck  # tsc -b
 Dos contenedores: `mondrian` (nginx, con la app, en el puerto 8095; se cambia con `MONDRIAN_PORT`) y `mondrian-sync` (guarda y reparte las páginas; se entra por `/sync`, a través de nginx):
 
 ```bash
+cp .env.example .env  # y completarlo: ver "Inicio de sesión"
 docker compose up -d --build
 ```
 
@@ -49,9 +50,19 @@ ssh pi 'cd ~/proyectos/mondrian && git pull --ff-only && docker compose up -d --
 - **En cada navegador**, una copia de todas las páginas. Por eso anda sin conexión: al volver, los cambios se combinan.
 - Una página eliminada desaparece de todos los dispositivos, pero su archivo queda en el volumen: todavía no hay limpieza ni papelera.
 
-**No hay login**: quien llega al servidor puede leer y editar todo. Antes de abrirlo a Internet hay que agregarlo.
+### Inicio de sesión
 
-Solo se aceptan conexiones desde las direcciones de `MONDRIAN_ORIGINS`, para que otro sitio web no pueda leer las páginas. Si se entra por una dirección nueva y dice «Sin conexión», hay que sumarla en `docker-compose.yml`.
+Se entra con una cuenta de Google, y solo las de `MONDRIAN_USERS`. Todas comparten las mismas páginas. Es gratis y no usa ningún secreto: el botón de Google entrega un token firmado y el servidor verifica la firma.
+
+En [Google Auth Platform](https://console.cloud.google.com/auth/clients), un cliente OAuth de tipo «aplicación web» con estos **orígenes de JavaScript autorizados** (sin URI de redireccionamiento): la dirección de la app y, para desarrollo, `http://localhost` y `http://localhost:5173`. Google no acepta direcciones IP. En modo de prueba, cada cuenta va además en «Audience → Test users».
+
+- **Dar o quitar acceso**: editar `MONDRIAN_USERS` en `.env` y `docker compose up -d`. Al quitar una cuenta, sus sesiones dejan de valer.
+- Una sesión dura hasta 90 días sin uso. Internet hace falta solo para iniciarla.
+- **Cerrar sesión** borra las páginas guardadas en ese navegador. El login protege el servidor, no los dispositivos: quien usa un navegador con la sesión iniciada ve todo.
+- Sin iniciar sesión se pueden usar las páginas de ese navegador, sin sincronizar.
+- En desarrollo no hay login, salvo que `.env` lo configure. Escuchando en la red, el servidor no arranca sin él.
+
+Solo se aceptan conexiones desde las direcciones de `MONDRIAN_ORIGINS` (se puede cambiar en `.env`), para que otro sitio web no pueda leer las páginas.
 
 ## Qué incluye (MVP)
 
@@ -90,7 +101,7 @@ src/
 ## Pendiente
 
 - Respaldo automático del volumen en otro equipo.
-- Login, necesario para usarla desde afuera de casa.
+- Que la app cargue aunque el servidor no esté accesible (hoy sigue andando solo si ya estaba abierta).
 - Cambios simultáneos y sin conexión sobre el título, el icono o la posición de una **misma** página: queda solo uno de ellos. En el contenido se combinan.
 - Las imágenes se guardan dentro del documento: muchas en una página la hacen pesada.
 - Reordenar tarjetas dentro de una columna del tablero, filtros y orden en las bases de datos.

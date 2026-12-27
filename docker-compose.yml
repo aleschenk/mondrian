@@ -20,7 +20,10 @@ services:
     restart: unless-stopped
     environment:
       # Direcciones desde las que se usa la app. Las demás se rechazan.
-      MONDRIAN_ORIGINS: ${MONDRIAN_ORIGINS:-https://mondrian.schenk.com.ar,http://192.168.1.2:8095,http://192.168.1.99:8095,http://localhost:8095}
+      MONDRIAN_ORIGINS: ${MONDRIAN_ORIGINS:-https://mondrian.schenk.com.ar}
+      # Login de Google. Se cargan en .env (ver .env.example).
+      MONDRIAN_GOOGLE_CLIENT_ID: ${MONDRIAN_GOOGLE_CLIENT_ID:?falta en .env}
+      MONDRIAN_USERS: ${MONDRIAN_USERS:?falta en .env}
     volumes:
       - data:/data
     # Al frenar guarda lo pendiente.

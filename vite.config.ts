@@ -13,7 +13,10 @@ export default defineConfig({
   },
   server: {
     // `pnpm dev:server`. Without it the app works too, just "sin conexión".
-    proxy: { "/sync": { target: "ws://127.0.0.1:8787", ws: true } },
+    proxy: {
+      "/sync": { target: "ws://127.0.0.1:8787", ws: true },
+      "/auth": "http://127.0.0.1:8787",
+    },
   },
   test: {
     environment: "jsdom",
