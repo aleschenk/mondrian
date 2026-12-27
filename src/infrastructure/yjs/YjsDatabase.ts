@@ -92,6 +92,38 @@ export const readDatabase = (ydoc: Y.Doc): DatabaseSnapshot => ({
   view: readView(ydoc.getMap("db:meta")),
 });
 
+const newRow = (
+  values: ReadonlyMap<PropertyId, PropertyValue> = new Map(),
+): Y.Map<unknown> => {
+  const row = new Y.Map();
+  row.set("id", RowId.generate());
+  row.set("title", "");
+  values.forEach((value, id) => row.set(VALUE_PREFIX + id, value));
+  return row;
+};
+
+/** Fill a fresh database, once: a Select column and a couple of empty rows. */
+export const seedDatabase = (ydoc: Y.Doc): void => {
+  const meta = ydoc.getMap("db:meta");
+  if (meta.get("initialized") === true) return;
+  ydoc.transact(() => {
+    meta.set("initialized", true);
+    ydoc.getArray<PropertyDefDTO>("db:schema").push([
+      {
+        id: PropertyId.generate(),
+        name: "Estado",
+        type: "select",
+        options: [
+          { id: SelectOptionId.generate(), name: "Pendiente", color: "gray" },
+          { id: SelectOptionId.generate(), name: "En curso", color: "blue" },
+          { id: SelectOptionId.generate(), name: "Hecho", color: "green" },
+        ],
+      },
+    ]);
+    ydoc.getArray<Y.Map<unknown>>("db:rows").push([newRow(), newRow()]);
+  });
+};
+
 /** A DatabaseStore backed by the page's Yjs document (one database per page). */
 export const createYjsDatabase = (ydoc: Y.Doc): DatabaseStore => {
   const meta = ydoc.getMap("db:meta");
@@ -99,35 +131,7 @@ export const createYjsDatabase = (ydoc: Y.Doc): DatabaseStore => {
   const rowsArr = ydoc.getArray<Y.Map<unknown>>("db:rows");
   const listeners = new Set<() => void>();
 
-  const newRow = (
-    values: ReadonlyMap<PropertyId, PropertyValue> = new Map(),
-  ): Y.Map<unknown> => {
-    const row = new Y.Map();
-    row.set("id", RowId.generate());
-    row.set("title", "");
-    values.forEach((value, id) => row.set(VALUE_PREFIX + id, value));
-    return row;
-  };
-
-  // Seed a fresh database once: a Select column + a couple of empty rows.
-  if (meta.get("initialized") !== true) {
-    ydoc.transact(() => {
-      meta.set("initialized", true);
-      schemaArr.push([
-        {
-          id: PropertyId.generate(),
-          name: "Estado",
-          type: "select",
-          options: [
-            { id: SelectOptionId.generate(), name: "Pendiente", color: "gray" },
-            { id: SelectOptionId.generate(), name: "En curso", color: "blue" },
-            { id: SelectOptionId.generate(), name: "Hecho", color: "green" },
-          ],
-        },
-      ]);
-      rowsArr.push([newRow(), newRow()]);
-    });
-  }
+  seedDatabase(ydoc);
 
   let snapshot = readDatabase(ydoc);
   const emit = (): void => {

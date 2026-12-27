@@ -23,6 +23,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { BackupMenu } from "@/features/backup/BackupMenu";
+import { SyncIndicator } from "@/features/sync/SyncIndicator";
 import { SortableTreeRow } from "@/features/pages-tree/SortableTreeRow";
 import { flattenForest, getDropTarget } from "@/features/pages-tree/treeDnd";
 import { useCollapseStore } from "@/features/pages-tree/useCollapseStore";
@@ -187,6 +189,11 @@ export const Sidebar = () => {
           </DndContext>
         )}
       </nav>
+
+      <footer className="flex items-center justify-between gap-2 border-t border-border px-4 py-2">
+        <SyncIndicator />
+        <BackupMenu />
+      </footer>
     </aside>
   );
 };

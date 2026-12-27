@@ -1,0 +1,9 @@
+{
+  // The server's tests also run the client: they need both environments.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.server-test.tsbuildinfo",
+    "types": ["vite/client", "node"]
+  },
+  "include": ["server/**/*.test.ts"]
+}

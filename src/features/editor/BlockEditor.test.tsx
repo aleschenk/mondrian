@@ -57,3 +57,14 @@ it("shows what was written after closing and reopening the page", async () => {
   const block = await screen.findByText("Hola mundo");
   expect(block.closest(".bn-editor")).not.toBeNull();
 });
+
+it("writes in the block the page was created with, without adding another root", async () => {
+  const pageId = PageId.generate();
+  docs.create(pageId, "document");
+  const element = await mountEditor(pageId);
+  element.editor.commands.insertContent("Hola mundo");
+
+  const [session] = opened;
+  expect(session.fragment.length).toBe(1);
+  expect(session.fragment.toString()).toMatch(/^<blockgroup>.*Hola mundo/);
+});

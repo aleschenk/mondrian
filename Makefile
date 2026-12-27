@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install dev build preview test test-watch typecheck lint check clean
+.PHONY: help install dev dev-server build preview test test-watch typecheck lint check clean
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -10,6 +10,9 @@ install: ## Instala dependencias (pnpm)
 
 dev: ## Levanta el dev server de Vite (:5173)
 	pnpm dev
+
+dev-server: ## Levanta el servidor de sincronización (:8787), en otra terminal
+	pnpm dev:server
 
 build: ## Build de producción (type-check + Vite)
 	pnpm build
@@ -33,4 +36,4 @@ check: typecheck lint test ## Verificación completa: typecheck + lint + tests
 	@echo "✓ todo verde"
 
 clean: ## Borra artefactos de build y caché de Vite
-	rm -rf dist node_modules/.vite
+	rm -rf dist dist-server node_modules/.vite

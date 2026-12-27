@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 it("opens the match, not a new page, when typing before contents load", async () => {
-  const { workspace, docs } = createLocalPersistence();
+  const { workspace, docs, sync } = createLocalPersistence();
   await workspace.ready;
   const page = workspace.create({ parentId: null, title: PageTitle.of("Recetas") });
   let resolveContent: (text: string) => void = () => undefined;
@@ -50,7 +50,7 @@ it("opens the match, not a new page, when typing before contents load", async ()
   });
   render(
     <PersistenceProvider
-      value={{ workspace, docs: { ...docs, readText: () => content } }}
+      value={{ workspace, docs: { ...docs, readText: () => content }, sync }}
     >
       <RouterProvider router={router as never} />
     </PersistenceProvider>,

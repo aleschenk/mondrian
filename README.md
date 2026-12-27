@@ -1,15 +1,16 @@
 # Mondrian
 
-Un clon de Notion. **v1 es frontend-only y local-first**: las páginas y su contenido se guardan en el navegador (IndexedDB), pero el modelo de documento ya es un CRDT (Yjs), de modo que sumar **colaboración en tiempo real** y un **backend en Go** más adelante es aditivo — sin reescribir la UI ni el editor.
+Un clon de Notion, **local-first**: las páginas se guardan en el navegador y se sincronizan en tiempo real entre dispositivos a través de un servidor propio. Sin conexión se sigue usando igual.
 
 > Nombre provisorio (por el pintor Piet Mondrian).
 
 ## Stack
 
-- **Vite + React 19 + TypeScript** (SPA, sin servidor Node).
+- **Vite + React 19 + TypeScript** (SPA).
 - **TanStack Router** (routing type-safe; camino aditivo hacia TanStack Start).
 - **BlockNote** — editor de bloques estilo Notion (sobre ProseMirror), en modo `collaboration`.
 - **Yjs + y-indexeddb** — documento por página como CRDT, persistido localmente.
+- **Hocuspocus** (Node) — servidor que guarda y reparte los documentos.
 - **Zustand** (estado de UI), **Tailwind CSS v4** + primitivos **Radix** (estilo shadcn), **cmdk** (command palette).
 
 ## Cómo correrlo
@@ -19,15 +20,16 @@ Requiere Node 22.22+, 24.15+ o 26+ (ver `.nvmrc`) y **pnpm** (versión fijada en
 ```bash
 pnpm install
 pnpm dev        # servidor de desarrollo (Vite)
+pnpm dev:server # sincronización, en otra terminal (opcional; datos en ./data)
 pnpm build      # type-check + build de producción
-pnpm test       # tests de dominio, persistencia y UI (Vitest)
+pnpm test       # tests de dominio, persistencia, sincronización y UI (Vitest)
 pnpm lint       # ESLint
 pnpm typecheck  # tsc -b
 ```
 
 ## Docker
 
-Compila la app y la sirve con nginx en el puerto 8095 (se cambia con `MONDRIAN_PORT`):
+Dos contenedores: `mondrian` (nginx, con la app, en el puerto 8095; se cambia con `MONDRIAN_PORT`) y `mondrian-sync` (guarda y reparte las páginas; se entra por `/sync`, a través de nginx):
 
 ```bash
 docker compose up -d --build
@@ -41,7 +43,15 @@ En la Raspberry Pi vive en `~/proyectos/mondrian` y se abre en https://mondrian.
 ssh pi 'cd ~/proyectos/mondrian && git pull --ff-only && docker compose up -d --build'
 ```
 
-> El contenedor solo sirve la app: **las páginas se guardan en cada navegador**, no en el servidor. No se comparten entre dispositivos, y cada dirección (`localhost:5173`, la IP de la Pi, un dominio) tiene sus propios datos.
+### Dónde están los datos
+
+- **En el servidor**, en el volumen `mondrian_data`: un archivo por página más el árbol. `docker compose down` los conserva; `docker compose down -v` **los borra**.
+- **En cada navegador**, una copia de todas las páginas. Por eso anda sin conexión: al volver, los cambios se combinan.
+- Una página eliminada desaparece de todos los dispositivos, pero su archivo queda en el volumen: todavía no hay limpieza ni papelera.
+
+**No hay login**: quien llega al servidor puede leer y editar todo. Antes de abrirlo a Internet hay que agregarlo.
+
+Solo se aceptan conexiones desde las direcciones de `MONDRIAN_ORIGINS`, para que otro sitio web no pueda leer las páginas. Si se entra por una dirección nueva y dice «Sin conexión», hay que sumarla en `docker-compose.yml`.
 
 ## Qué incluye (MVP)
 
@@ -50,7 +60,8 @@ ssh pi 'cd ~/proyectos/mondrian && git pull --ff-only && docker compose up -d --
 - **Drag & drop** para reordenar y reparentar páginas (con indentación según la profundidad).
 - **Iconos/emoji** por página (emoji picker), reflejados en el sidebar y el título.
 - **Bases de datos** full-page con vistas **Tabla**, **Tablero** (kanban) y **Calendario**, con drag & drop de tarjetas: columnas Texto / Número / Selección / Fecha / Casilla, filas editables, alta/baja de filas y columnas, opciones de selección con color.
-- Persistencia local: el árbol y el contenido sobreviven al reload (IndexedDB).
+- **Sincronización** entre dispositivos en tiempo real, con cursores. Funciona sin conexión.
+- **Respaldo**: exportar todo a un archivo e importarlo (menú «⋯» abajo en el sidebar). Importar agrega lo que falta: no borra ni vuelve atrás lo que ya está.
 - Command palette (**Cmd/Ctrl + K**) para buscar en títulos y contenido (sin distinguir acentos), y crear páginas.
 - Tema claro/oscuro.
 - Carga diferida: el editor, las bases de datos y el selector de emojis se descargan al usarlos.
@@ -69,13 +80,17 @@ src/
 ```
 
 - El **dominio** no conoce React, Yjs ni IndexedDB. Las primitivas se modelan como Value Objects (`PageId`, `PageTitle`, `FractionalOrder`) con branded types.
-- La **persistencia** vive detrás de los puertos `WorkspaceStore` y `DocProvider`. La implementación local (`createLocalPersistence`) se cambia por una remota (Go + y-websocket) en un solo lugar: [`src/infrastructure/composition.ts`](src/infrastructure/composition.ts).
+- La **persistencia** vive detrás de los puertos `WorkspaceStore`, `DocProvider` y `SyncStatusSource`, y se arma en [`src/infrastructure/composition.ts`](src/infrastructure/composition.ts).
+- La **sincronización** usa Yjs con [Hocuspocus](https://github.com/ueberdosis/hocuspocus). El servidor está en [`server/`](server). En cada conexión se intercambian primero las páginas y después el árbol, así ningún dispositivo ve una página cuyo contenido todavía no llegó al servidor. Se sincronizan todas, no solo la abierta ([`syncWorkspace.ts`](src/infrastructure/sync/syncWorkspace.ts)).
+- El **contenido inicial** de una página lo escribe una sola vez quien la crea. Si cada dispositivo completara por su cuenta una página vacía, al combinarlas quedarían dos raíces o columnas repetidas.
 - La **búsqueda** lee el texto de cada página directo de IndexedDB, sin abrirla ni escribir en ella (`DocProvider.readText`).
 - La **vista** de cada base de datos (tabla, tablero o calendario) se guarda en su documento.
 - El **orden de páginas** usa fractional indexing, para reordenar sin conflictos bajo colaboración. Si al combinar cambios quedan ciclos o páginas huérfanas, se muestran en la raíz: ninguna página se pierde de vista.
 
-## Preparado para el futuro (no implementado aún)
+## Pendiente
 
-- **Tiempo real:** cada página ya es un `Y.Doc` con una `Awareness` local. Agregar un `WebsocketProvider` en [`YjsDocProvider`](src/infrastructure/yjs/YjsDocProvider.ts) habilita cursores en vivo — el editor no cambia.
-- **Backend Go:** implementar los puertos contra el API (REST/WS). La UI no se toca.
-- **Pendientes de UI:** compartir/permisos, reordenar tarjetas dentro de una columna del tablero, filtros y orden en las bases de datos.
+- Respaldo automático del volumen en otro equipo.
+- Login, necesario para usarla desde afuera de casa.
+- Cambios simultáneos y sin conexión sobre el título, el icono o la posición de una **misma** página: queda solo uno de ellos. En el contenido se combinan.
+- Las imágenes se guardan dentro del documento: muchas en una página la hacen pesada.
+- Reordenar tarjetas dentro de una columna del tablero, filtros y orden en las bases de datos.

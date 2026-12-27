@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as Y from "yjs";
 import { PageId } from "@/domain/page/PageId";
 import type { DocSession } from "@/domain/ports/DocProvider";
 import { countStoredUpdates, resetIndexedDb } from "./testing";
-import { createYjsDatabase } from "./YjsDatabase";
+import { createYjsDatabase, readDatabase } from "./YjsDatabase";
 import { createYjsDocProvider } from "./YjsDocProvider";
 
 const docs = createYjsDocProvider();
@@ -124,6 +124,75 @@ describe("YjsDocProvider", () => {
       const before = await countStoredUpdates(name);
       await docs.readText(pageId);
       expect(await countStoredUpdates(name)).toBe(before);
+    });
+  });
+
+  describe("create", () => {
+    it("has the initial content as soon as the page opens", async () => {
+      const [doc, database] = [PageId.generate(), PageId.generate()];
+      docs.create(doc, "document");
+      docs.create(database, "database");
+
+      expect(contentOf(await openSession(doc))).toMatch(
+        /^<blockgroup><blockcontainer id="[^"]+"><paragraph><\/paragraph><\/blockcontainer><\/blockgroup>$/,
+      );
+      const { ydoc } = await openSession(database);
+      expect(readDatabase(ydoc).rows).toHaveLength(2);
+    });
+
+    it("stores it even if the page is never opened", async () => {
+      const pageId = PageId.generate();
+      docs.create(pageId, "database");
+      await vi.waitFor(async () =>
+        expect(await docs.exportContent(pageId)).not.toHaveLength(2),
+      );
+    });
+  });
+
+  describe("backup", () => {
+    it("restores a deleted page", async () => {
+      const pageId = PageId.generate();
+      const session = await openSession(pageId);
+      write(session, "hola");
+      session.destroy();
+      const content = await docs.exportContent(pageId);
+      await docs.delete(pageId);
+
+      await docs.importContents(new Map([[pageId, content]]));
+
+      expect(await docs.readText(pageId)).toBe("hola");
+    });
+
+    it("keeps newer changes, and updates the page if it is open", async () => {
+      const pageId = PageId.generate();
+      const other = createYjsDocProvider();
+      const session = await openSession(pageId);
+      write(session, "viejo");
+      const old = await docs.exportContent(pageId);
+      write(session, "nuevo");
+      const newer = await docs.exportContent(pageId);
+
+      await docs.importContents(new Map([[pageId, old]]));
+      expect(await docs.readText(pageId)).toBe("viejo\nnuevo");
+
+      await other.delete(pageId);
+      const open = await openSession(pageId);
+      await docs.importContents(new Map([[pageId, newer]]));
+      expect(contentOf(open)).toContain("nuevo");
+    });
+
+    it("writes nothing if some content is unreadable", async () => {
+      const [good, bad] = [PageId.generate(), PageId.generate()];
+      write(await openSession(good), "hola");
+      const content = await docs.exportContent(good);
+      await docs.delete(good);
+      const contents = new Map([
+        [good, content],
+        [bad, new Uint8Array([9, 9, 9])],
+      ]);
+
+      await expect(docs.importContents(contents)).rejects.toThrow();
+      expect(await docs.readText(good)).toBe("");
     });
   });
 });

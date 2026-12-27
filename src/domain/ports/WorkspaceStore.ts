@@ -18,9 +18,8 @@ export type MovePageInput = Readonly<{
 }>;
 
 /**
- * Port for reading and mutating the workspace's page tree. The local
- * implementation is backed by Yjs + IndexedDB; a future implementation can be
- * backed by the Go API without changing any consumer.
+ * Port for reading and mutating the workspace's page tree. Backed by a Yjs
+ * document kept in IndexedDB, and synced with the server when there is one.
  */
 export interface WorkspaceStore {
   /** Resolves once the initial persisted state has loaded. */
@@ -38,5 +37,8 @@ export interface WorkspaceStore {
   move(input: MovePageInput): void;
   /** Delete a page and all of its descendants. */
   remove(id: PageId): void;
+  /** Add pages from a backup, keeping those that already exist as they are.
+   * Returns how many were added. */
+  restore(pages: ReadonlyArray<PageMeta>): number;
   destroy(): void;
 }

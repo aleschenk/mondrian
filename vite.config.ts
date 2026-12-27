@@ -11,9 +11,13 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "src"),
     },
   },
+  server: {
+    // `pnpm dev:server`. Without it the app works too, just "sin conexión".
+    proxy: { "/sync": { target: "ws://127.0.0.1:8787", ws: true } },
+  },
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
-    include: ["src/**/*.{test,spec}.{ts,tsx}"],
+    include: ["{src,server}/**/*.{test,spec}.{ts,tsx}"],
   },
 });

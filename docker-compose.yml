@@ -1,12 +1,35 @@
 services:
   mondrian:
-    build: .
+    build:
+      context: .
+      target: web
     image: mondrian
     container_name: mondrian
     restart: unless-stopped
     ports:
       - "${MONDRIAN_PORT:-8095}:80"
-    networks: [services]
+    networks: [default, services]
+
+  # Guarda y reparte las páginas. No publica puertos: se entra por /sync, en nginx.
+  sync:
+    build:
+      context: .
+      target: sync
+    image: mondrian-sync
+    container_name: mondrian-sync
+    restart: unless-stopped
+    environment:
+      # Direcciones desde las que se usa la app. Las demás se rechazan.
+      MONDRIAN_ORIGINS: ${MONDRIAN_ORIGINS:-https://mondrian.schenk.com.ar,http://192.168.1.2:8095,http://192.168.1.99:8095,http://localhost:8095}
+    volumes:
+      - data:/data
+    # Al frenar guarda lo pendiente.
+    stop_grace_period: 30s
+    networks: [default]
+
+# ¡`docker compose down -v` borra este volumen, con todas las páginas!
+volumes:
+  data:
 
 # Red compartida con Nginx Proxy Manager, que llega a la app como `mondrian:80`.
 # Si no existe: docker network create services

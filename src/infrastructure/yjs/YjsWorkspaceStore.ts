@@ -1,10 +1,8 @@
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { FractionalOrder } from "@/domain/page/FractionalOrder";
-import { IconEmoji } from "@/domain/page/IconEmoji";
 import { PageId } from "@/domain/page/PageId";
-import type { PageKind } from "@/domain/page/PageKind";
 import type { PageMeta } from "@/domain/page/PageMeta";
+import { PageRecord } from "@/domain/page/PageRecord";
 import { PageTitle } from "@/domain/page/PageTitle";
 import {
   collectSubtreeIds,
@@ -21,63 +19,16 @@ const WORKSPACE_DB = "mondrian:workspace";
 const PAGES_KEY = "pages";
 
 /**
- * Persisted shape of a page (plain JSON in Yjs). Kept whole per page for
- * simplicity; a future refinement could store each page as a nested Y.Map for
- * field-level conflict resolution under real-time collaboration.
- */
-type PageRecord = Readonly<{
-  id: string;
-  title: string;
-  parentId: string | null;
-  order: string;
-  icon: string | null;
-  kind: string;
-}>;
-
-const toRecord = (meta: PageMeta): PageRecord => ({
-  id: meta.id,
-  title: meta.title,
-  parentId: meta.parentId,
-  order: meta.order,
-  icon: meta.icon,
-  kind: meta.kind,
-});
-
-/** Map a persisted record back to a domain value, dropping invalid records. */
-const toMeta = (record: PageRecord): PageMeta | null => {
-  const id = PageId.fromString(record.id);
-  if (!id.ok) return null;
-  let parentId: PageId | null = null;
-  if (record.parentId !== null) {
-    const parent = PageId.fromString(record.parentId);
-    if (!parent.ok) return null;
-    parentId = parent.value;
-  }
-  const rawIcon = record.icon ?? null;
-  let icon: IconEmoji | null = null;
-  if (rawIcon !== null) {
-    const parsed = IconEmoji.fromString(rawIcon);
-    if (parsed.ok) icon = parsed.value;
-  }
-  const kind: PageKind =
-    record.kind === "database" ? "database" : "document";
-  return {
-    id: id.value,
-    title: PageTitle.of(record.title),
-    parentId,
-    order: FractionalOrder.fromString(record.order),
-    icon,
-    kind,
-  };
-};
-
-/**
  * WorkspaceStore backed by a single Yjs document persisted in IndexedDB. The
  * cached `snapshot` keeps a stable array reference between changes, which lets
  * React bind to it with `useSyncExternalStore` without render loops.
+ *
+ * Each page is one plain record, so if two devices change the same page while
+ * offline (say, title and position), only one of the changes is kept.
  */
-export const createYjsWorkspaceStore = (): WorkspaceStore => {
-  const doc = new Y.Doc();
+export const createYjsWorkspaceStore = (
+  doc: Y.Doc = new Y.Doc(),
+): WorkspaceStore => {
   const pages = doc.getMap<PageRecord>(PAGES_KEY);
   const persistence = new IndexeddbPersistence(WORKSPACE_DB, doc);
   const listeners = new Set<() => void>();
@@ -86,7 +37,7 @@ export const createYjsWorkspaceStore = (): WorkspaceStore => {
   const recompute = (): void => {
     const metas: PageMeta[] = [];
     for (const record of pages.values()) {
-      const meta = toMeta(record);
+      const meta = PageRecord.toMeta(record);
       if (meta !== null) metas.push(meta);
     }
     snapshot = metas;
@@ -126,7 +77,7 @@ export const createYjsWorkspaceStore = (): WorkspaceStore => {
         icon: null,
         kind: input.kind ?? "document",
       };
-      pages.set(meta.id, toRecord(meta));
+      pages.set(meta.id, PageRecord.fromMeta(meta));
       return meta;
     },
     rename: (id, title) => {
@@ -153,6 +104,13 @@ export const createYjsWorkspaceStore = (): WorkspaceStore => {
       doc.transact(() => {
         for (const pageId of ids) pages.delete(pageId);
       });
+    },
+    restore: (metas) => {
+      const missing = metas.filter((meta) => !pages.has(meta.id));
+      doc.transact(() => {
+        for (const meta of missing) pages.set(meta.id, PageRecord.fromMeta(meta));
+      });
+      return missing.length;
     },
     destroy: () => {
       listeners.clear();

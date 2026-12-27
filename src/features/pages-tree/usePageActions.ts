@@ -24,10 +24,11 @@ export const usePageActions = () => {
   const createPage = useCallback(
     (parentId: PageId | null = null, kind: PageKind = "document"): PageId => {
       const page = workspace.create({ parentId, kind });
+      docs.create(page.id, kind);
       void navigate({ to: "/page/$pageId", params: { pageId: page.id } });
       return page.id;
     },
-    [workspace, navigate],
+    [workspace, docs, navigate],
   );
 
   const renamePage = useCallback(

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { useWorkspace } from "@/app/persistence/PersistenceContext";
+import { useSyncStatus, useWorkspace } from "@/app/persistence/PersistenceContext";
 import type { PageId } from "@/domain/page/PageId";
 import { PageTitle } from "@/domain/page/PageTitle";
 import { findMeta } from "@/domain/page/PageTree";
@@ -23,6 +23,17 @@ const Loading = () => (
     Cargando contenido…
   </p>
 );
+
+/** While the content isn't in this browser, it has to come from the server. */
+const LoadingSession = () =>
+  useSyncStatus() === "offline" ? (
+    <p className="px-[54px] pt-4 text-sm text-muted-foreground">
+      Esta página todavía no se descargó en este dispositivo. Va a aparecer
+      cuando haya conexión con el servidor.
+    </p>
+  ) : (
+    <Loading />
+  );
 
 type Props = Readonly<{ pageId: PageId }>;
 
@@ -75,7 +86,7 @@ export const PageView = ({ pageId }: Props) => {
         />
       </header>
       {docSession === null ? (
-        <Loading />
+        <LoadingSession />
       ) : (
         <Suspense fallback={<Loading />}>
           {page.kind === "database" ? (

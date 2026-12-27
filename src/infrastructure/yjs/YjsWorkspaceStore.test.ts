@@ -102,6 +102,21 @@ describe("YjsWorkspaceStore persistence", () => {
     expect(reloaded.list().map((p) => p.id)).toEqual([other.id]);
   });
 
+  it("restores missing pages from a backup, keeping the current ones", async () => {
+    const store = await openStore();
+    const deleted = store.create({ parentId: null, title: PageTitle.of("A") });
+    const renamed = store.create({ parentId: null, title: PageTitle.of("B") });
+    const backup = store.list();
+    store.remove(deleted.id);
+    store.rename(renamed.id, PageTitle.of("B2"));
+
+    expect(store.restore(backup)).toBe(1);
+
+    const reloaded = await reload(store);
+    expect(reloaded.get(deleted.id)).toEqual(deleted);
+    expect(reloaded.get(renamed.id)?.title).toBe("B2");
+  });
+
   it("keeps pages created before the stored state has loaded", async () => {
     const store = await openStore();
     const stored = store.create({ parentId: null });

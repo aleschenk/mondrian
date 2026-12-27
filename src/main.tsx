@@ -4,9 +4,12 @@ import { RouterProvider } from "@tanstack/react-router";
 import "./index.css";
 import { PersistenceProvider } from "@/app/persistence/PersistenceContext";
 import { router } from "@/app/router";
-import { createLocalPersistence } from "@/infrastructure/composition";
+import { createSyncedPersistence } from "@/infrastructure/composition";
 
-const persistence = createLocalPersistence();
+const { protocol, host } = window.location;
+const persistence = createSyncedPersistence(
+  `${protocol === "https:" ? "wss" : "ws"}://${host}/sync`,
+);
 
 const rootElement = document.getElementById("root");
 if (rootElement === null) throw new Error("Root element #root not found");
