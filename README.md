@@ -33,7 +33,9 @@ Compila la app y la sirve con nginx en el puerto 8095 (se cambia con `MONDRIAN_P
 docker compose up -d --build
 ```
 
-En la Raspberry Pi vive en `~/proyectos/mondrian`. Para actualizarla con lo último de `main`:
+Necesita la red de Docker `services`, que comparte con el proxy. Si no existe: `docker network create services`.
+
+En la Raspberry Pi vive en `~/proyectos/mondrian` y se abre en https://mondrian.schenk.com.ar, solo desde la red de casa. Para actualizarla con lo último de `main`:
 
 ```bash
 ssh pi 'cd ~/proyectos/mondrian && git pull --ff-only && docker compose up -d --build'
